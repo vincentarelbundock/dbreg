@@ -12,7 +12,7 @@ dbreg(
   path = NULL,
   weights = NULL,
   vcov = c("iid", "hc1"),
-  strategy = c("auto", "compress", "moments", "demean", "within", "mundlak"),
+  strategy = c("auto", "compress", "moments", "demean", "within", "mundlak", "xtx"),
   compress_ratio = NULL,
   compress_nmax = 1e+06,
   cluster = NULL,
@@ -76,7 +76,7 @@ clustered SEs require a second pass over the data unless
 strategy. The default \code{"auto"} will pick an optimal strategy based on
 internal heuristics. Users can also override with one of the following
 explicit strategies: \code{"compress"}, \code{"demean"} (alias: \code{"within"}),
-\code{"mundlak"}, or \code{"moments"}. See the Acceleration Strategies section below
+\code{"mundlak"}, \code{"moments"}, or \code{"xtx"}. See the Acceleration Strategies section below
 for details.}
 
 \item{compress_ratio, compress_nmax}{Numeric(s). Parameters that help to
@@ -189,6 +189,18 @@ panel structure (balanced or unbalanced). However, note that CRE is a
 \emph{different model} from FE: while coefficients are asymptotically
 equivalent under certain assumptions, they will generally differ in
 finite samples.
+\item \code{"xtx"}: the exact fixed effects estimator of \code{"demean"}, computed by
+the \pkg{xtx.fit} package (DuckDB only; install with
+\code{remotes::install_github("vincentarelbundock/xtx.fit")}). Instead of
+demeaning the rows, it takes the sums of Y and X within the levels of
+each FE and the crosstabs of the FE in SQL, eliminates the largest FE
+in the database, and solves the reduced system over the levels of the
+others in R. There is no iteration over the rows, so it is much faster
+than alternating projections for unbalanced, weighted or multi-way FE,
+especially when the FE are poorly connected (e.g. workers who rarely
+change firms). Standard errors follow the same conventions as
+\code{"demean"}; \code{vcov = "hc1"} makes a temporary copy of the estimation
+rows. Never chosen by \code{"auto"}.
 }
 
 The relative efficiency of each of these strategies depends on the size and

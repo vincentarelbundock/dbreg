@@ -63,7 +63,11 @@ Suggests:
   knitr,
   quarto,
   RSQLite,
-  tinytest
+  tinytest,
+  xtx.fit
+Remotes:
+  vincentarelbundock/xtx,
+  vincentarelbundock/xtx.fit
 Enhances:
   dbplyr
 Config/Needs/website: etiennebacher/altdoc

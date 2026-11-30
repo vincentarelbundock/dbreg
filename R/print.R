@@ -56,6 +56,9 @@ print.dbreg = function(x, fe = FALSE, ...) {
     }
     cat(paste(mstring, "OLS estimation, Dep. Var.:", x[["yvar"]], "\n"))
     cat("Observations.:", prettyNum(x[["nobs_orig"]], big.mark = ","), "\n")
+  } else if (x[["strategy"]] == "xtx") {
+    cat("OLS with absorbed fixed effects (xtx), Dep. Var.:", x[["yvar"]], "\n")
+    cat("Observations.:", prettyNum(x[["nobs_orig"]], big.mark = ","), "\n")
   } else if (x[["strategy"]] == "mundlak") {
     n_fe = length(x[["fe"]])
     mstring = "Mundlak"

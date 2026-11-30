@@ -99,7 +99,9 @@ predict.dbreg = function(
   ...
 ) {
   interval = match.arg(interval)
-  strategy = object[["strategy"]] 
+  strategy = object[["strategy"]]
+  # xtx fits are within estimates like demean fits: same predictions
+  if (identical(strategy, "xtx")) strategy = "demean"
 
   # Demean strategy doesn't support intervals (FE uncertainty not available)
   if (strategy == "demean" && interval != "none") {

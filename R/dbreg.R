@@ -51,7 +51,7 @@
 #'   strategy. The default `"auto"` will pick an optimal strategy based on
 #'   internal heuristics. Users can also override with one of the following
 #'   explicit strategies: `"compress"`, `"demean"` (alias: `"within"`),
-#'   `"mundlak"`, or `"moments"`. See the Acceleration Strategies section below
+#'   `"mundlak"`, `"moments"`, or `"xtx"`. See the Acceleration Strategies section below
 #'   for details.
 #' @param compress_ratio,compress_nmax Numeric(s). Parameters that help to
 #'   determine the acceleration `strategy` under the default `"auto"` option.
@@ -147,6 +147,18 @@
 #'    *different model* from FE: while coefficients are asymptotically
 #'    equivalent under certain assumptions, they will generally differ in
 #'    finite samples.
+#' 5. `"xtx"`: the exact fixed effects estimator of `"demean"`, computed by
+#'    the \pkg{xtx.fit} package (DuckDB only; install with
+#'    `remotes::install_github("vincentarelbundock/xtx.fit")`). Instead of
+#'    demeaning the rows, it takes the sums of Y and X within the levels of
+#'    each FE and the crosstabs of the FE in SQL, eliminates the largest FE
+#'    in the database, and solves the reduced system over the levels of the
+#'    others in R. There is no iteration over the rows, so it is much faster
+#'    than alternating projections for unbalanced, weighted or multi-way FE,
+#'    especially when the FE are poorly connected (e.g. workers who rarely
+#'    change firms). Standard errors follow the same conventions as
+#'    `"demean"`; `vcov = "hc1"` makes a temporary copy of the estimation
+#'    rows. Never chosen by `"auto"`.
 #'
 #' The relative efficiency of each of these strategies depends on the size and
 #' structure of the data, as well as the number of unique regressors and FE. For
@@ -327,7 +339,7 @@ dbreg = function(
   path = NULL,
   weights = NULL,
   vcov = c("iid", "hc1"),
-  strategy = c("auto", "compress", "moments", "demean", "within", "mundlak"),
+  strategy = c("auto", "compress", "moments", "demean", "within", "mundlak", "xtx"),
   compress_ratio = NULL,
   compress_nmax = 1e6,
   cluster = NULL,
@@ -389,6 +401,8 @@ dbreg = function(
     "mundlak" = execute_mundlak_strategy(inputs),
     # group by regressors (+ fixed effects) -> frequency-weighted rows -> WLS
     "compress" = execute_compress_strategy(inputs),
+    # fixed effects absorbed from SQL aggregates by xtx.fit (R/xtx.R)
+    "xtx" = execute_xtx_strategy(inputs),
     stop("Unknown strategy: ", chosen_strategy)
   )
   # Finalize result
@@ -1023,8 +1037,8 @@ choose_strategy = function(inputs) {
     )
     chosen_strategy = "compress"
   }
-  if (chosen_strategy == "demean" && length(fe) == 0) {
-    warning("[dbreg] demean requires at least 1 FE. Using moments.")
+  if (chosen_strategy %in% c("demean", "xtx") && length(fe) == 0) {
+    warning(sprintf("[dbreg] %s requires at least 1 FE. Using moments.", chosen_strategy))
     chosen_strategy = "moments"
   }
 
